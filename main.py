@@ -33,7 +33,7 @@ def main():
         background_color='#0a0a0a',
     )
 
-    webview.start(debug=False)
+    webview.start(debug=False, icon=get_resource_path('icon.ico'))
 
 if __name__ == '__main__':
     main()

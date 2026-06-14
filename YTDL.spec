@@ -8,6 +8,7 @@ block_cipher = None
 added_files = [
     ('ui', 'ui'),
     ('server.py', '.'),
+    ('icon.ico', '.'),
 ]
 
 # 2. Handle imageio_ffmpeg binaries
@@ -77,5 +78,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,
+    icon='icon.ico',
 )
