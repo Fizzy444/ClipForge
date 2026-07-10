@@ -7,7 +7,13 @@ import sys
 import subprocess
 import yt_dlp
 from flask import Flask, request, jsonify, render_template_string
-from tkinter import Tk, filedialog
+
+try:
+    from tkinter import Tk, filedialog
+    HAS_TKINTER = True
+except ImportError:
+    HAS_TKINTER = False
+
 
 def find_free_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -141,9 +147,16 @@ def build_format_options(fmt, quality, mode):
 
 def create_app(get_resource_path):
     app = Flask(__name__)
-    app.config['DOWNLOAD_DIR'] = os.path.join(os.path.expanduser('~'), 'Downloads', 'YTDL')
+    if hasattr(sys, 'getandroidapilevel') or 'ANDROID_ARGUMENT' in os.environ or os.path.exists('/sdcard/Download'):
+        default_dir = '/sdcard/Download/ClipForge'
+    else:
+        default_dir = os.path.join(os.path.expanduser('~'), 'Downloads', 'YTDL')
+    app.config['DOWNLOAD_DIR'] = default_dir
     app.config['COOKIE_FILE'] = None
-    os.makedirs(app.config['DOWNLOAD_DIR'], exist_ok=True)
+    try:
+        os.makedirs(app.config['DOWNLOAD_DIR'], exist_ok=True)
+    except Exception:
+        pass
 
     jobs = {}
     ffmpeg_bin = get_ffmpeg_path(get_resource_path)
@@ -325,6 +338,8 @@ def create_app(get_resource_path):
 
     @app.route('/api/select_folder', methods=['POST'])
     def select_folder():
+        if not HAS_TKINTER:
+            return jsonify({'download_dir': app.config['DOWNLOAD_DIR'], 'message': 'Folder picker not available on mobile devices.'})
         try:
             root = Tk(); root.withdraw(); root.attributes("-topmost", True)
             f = filedialog.askdirectory(initialdir=os.path.abspath(app.config['DOWNLOAD_DIR']))
@@ -335,6 +350,8 @@ def create_app(get_resource_path):
 
     @app.route('/api/select_cookie_file', methods=['POST'])
     def select_cookie_file():
+        if not HAS_TKINTER:
+            return jsonify({'error': 'File dialog not available on mobile devices.'}), 400
         try:
             root = Tk(); root.withdraw(); root.attributes("-topmost", True)
             f = filedialog.askopenfilename(filetypes=[("Text files", "*.txt")])
@@ -367,3 +384,15 @@ def create_app(get_resource_path):
         return jsonify({'ok': True})
 
     return app
+
+
+if __name__ == '__main__':
+    def get_resource_path(relative_path):
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), relative_path)
+
+    try:
+        port = int(os.environ.get('YTDL_PORT', '5000'))
+    except ValueError:
+        port = 5000
+
+    create_app(get_resource_path).run(host='0.0.0.0', port=port, debug=False, use_reloader=False)

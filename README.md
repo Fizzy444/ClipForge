@@ -74,6 +74,28 @@ Open in browser:
 http://127.0.0.1:<port>
 ```
 
+For mobile, run the server on your PC and open it from your phone on the same Wi-Fi network:
+
+```bash
+set YTDL_PORT=5000
+python server.py
+```
+
+PowerShell equivalent:
+
+```powershell
+$env:YTDL_PORT = 5000
+python server.py
+```
+
+Then open:
+
+```text
+http://<your-pc-local-ip>:5000
+```
+
+The UI now reflows for narrow screens automatically.
+
 ---
 
 ## 📂 Project Structure

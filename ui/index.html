@@ -30,6 +30,8 @@
   .quality-seg .seg-btn { min-width: 0; }
   .quality-seg .seg-btn:nth-child(4) { border-left: none; }
   .quality-seg .seg-btn:nth-child(n+4) { border-top: 1px solid var(--border2); }
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .save-row { display: flex; gap: 8px; }
   .opt-label { font-size: 10px; font-family: 'Space Mono', monospace; color: var(--muted2); margin-bottom: 6px; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
   .time-grid { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 8px; align-items: center; }
   .time-input { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: 3px; padding: 10px; color: var(--text); font-family: 'Space Mono', monospace; text-align: center; outline: none; }
@@ -58,6 +60,42 @@
   .info-popup strong { color: var(--text); }
   .info-popup-close { position: absolute; top: 8px; right: 10px; background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; }
   .warn-note { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--warn); margin-top: 5px; }
+
+  .btn-action { flex: 0 0 80px; background: var(--surface); border: 1px solid var(--border2); color: var(--text); font-family: 'Space Mono'; font-size: 10px; cursor: pointer; border-radius: 3px; }
+
+  @media (max-width: 640px) {
+    body { overflow: auto; }
+    .main { padding: 16px 14px 18px; }
+    .section { margin-bottom: 16px; }
+    .mode-grid,
+    .options-grid,
+    .time-grid { grid-template-columns: 1fr; }
+    .mode-grid { gap: 10px; }
+    .save-row { flex-direction: column; }
+    .quality-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .quality-seg .seg-btn:nth-child(4) { border-left: 1px solid var(--border2); }
+    .quality-seg .seg-btn:nth-child(n+3) { border-top: 1px solid var(--border2); }
+    .seg-btn,
+    .btn-dl,
+    .btn-folder,
+    .btn-action,
+    .time-input,
+    .url-input { min-height: 44px; }
+    .url-input,
+    .time-input { font-size: 14px; }
+    .seg-btn { padding: 12px 8px; }
+    .mode-card { padding: 14px; }
+    .mode-card-desc { font-size: 11px; }
+    .save-row { gap: 10px; }
+    .btn-action { flex: 1; width: 100%; }
+    .info-popup {
+      left: 12px !important;
+      right: 12px;
+      max-width: none;
+      width: auto;
+    }
+    .done-actions { flex-direction: column; }
+  }
 </style>
 </head>
 <body>
@@ -87,7 +125,7 @@
 
   <div class="section">
     <div class="section-label">Options</div>
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+    <div class="options-grid">
       <div>
         <div class="opt-label">Format</div>
         <div class="seg" id="fmt-seg">
@@ -125,9 +163,9 @@
 
   <div class="section">
     <div class="section-label">Save To</div>
-    <div class="url-wrap" style="display: flex; gap: 8px;">
+    <div class="save-row">
       <input class="url-input" id="savePath" type="text" readonly style="color: var(--muted2); font-size: 10px;" />
-      <button class="btn-action" id="changeFolderBtn" style="flex: 0 0 80px; background: var(--surface); border: 1px solid var(--border2); color: var(--text); font-family: 'Space Mono'; font-size: 10px; cursor: pointer; border-radius: 3px;">Change</button>
+      <button class="btn-action" id="changeFolderBtn">Change</button>
     </div>
   </div>
 
@@ -166,8 +204,14 @@
     e.stopPropagation();
     const btn = e.currentTarget;
     const rect = btn.getBoundingClientRect();
-    cookiePopup.style.top = (rect.bottom + 8) + 'px';
-    cookiePopup.style.left = Math.min(rect.left, window.innerWidth - 300) + 'px';
+    const popupWidth = Math.min(300, window.innerWidth - 24);
+    const left = window.innerWidth < 360
+      ? 12
+      : Math.max(12, Math.min(rect.left, window.innerWidth - popupWidth - 12));
+    const top = Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - 280));
+    cookiePopup.style.width = window.innerWidth < 360 ? 'calc(100vw - 24px)' : '';
+    cookiePopup.style.top = top + 'px';
+    cookiePopup.style.left = left + 'px';
     cookiePopup.classList.toggle('visible');
   };
 
