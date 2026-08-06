@@ -418,25 +418,14 @@ def create_app(get_resource_path):
 
     @app.route('/api/open_folder', methods=['POST'])
     def open_folder():
-        target = app.config['DOWNLOAD_DIR']
-        data = request.get_json(silent=True) or {}
-        filename = data.get('filename')
-
+        target = os.path.normpath(app.config['DOWNLOAD_DIR'])
         try:
             if sys.platform == 'win32':
-                if filename:
-                    file_path = os.path.normpath(os.path.join(target, filename))
-                    if os.path.exists(file_path):
-                        # /select, must be a single token with the path — no space between them
-                        subprocess.Popen(f'explorer /select,"{file_path}"', shell=True)
-                        return jsonify({'ok': True})
-                # Fall back to just opening the folder
-                subprocess.Popen(f'explorer "{os.path.normpath(target)}"', shell=True)
+                subprocess.Popen(['explorer', target], creationflags=subprocess.CREATE_NEW_CONSOLE)
             else:
                 subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', target])
         except Exception as e:
             print(f"Error opening folder: {e}")
-
         return jsonify({'ok': True})
 
     return app

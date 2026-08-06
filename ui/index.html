@@ -410,15 +410,8 @@
               sMsg.style.color = 'var(--success)';
               document.getElementById('doneArea').innerHTML = `
                 <div class="done-actions">
-                  <button class="btn-folder" id="doneOpenFolderBtn">Open Folder</button>
+                  <button class="btn-folder" onclick="fetch('/api/open_folder',{method:'POST'})">Open Folder</button>
                 </div>`;
-              document.getElementById('doneOpenFolderBtn').onclick = () => {
-                fetch('/api/open_folder', {
-                  method: 'POST',
-                  headers: {'Content-Type': 'application/json'},
-                  body: JSON.stringify({filename: s.filename || ''})
-                });
-              };
             } else {
               sMsg.style.color = 'var(--error)';
             }
