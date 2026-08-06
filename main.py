@@ -48,8 +48,8 @@ def main():
     window = webview.create_window(
         title='YTDL — Clip Cutter',
         url=f'http://127.0.0.1:{port}',
-        width=720,
-        height=640,
+        width=800,
+        height=900,
         resizable=True,
         min_size=(560, 500),
         background_color='#0a0a0a',

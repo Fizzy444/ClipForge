@@ -36,10 +36,16 @@
   .time-grid { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 8px; align-items: center; }
   .time-input { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: 3px; padding: 10px; color: var(--text); font-family: 'Space Mono', monospace; text-align: center; outline: none; }
   .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .mode-card { background: var(--surface); border: 1px solid var(--border2); border-radius: 3px; padding: 11px; cursor: pointer; }
+  .mode-card { background: var(--surface); border: 1px solid var(--border2); border-radius: 3px; padding: 11px; cursor: pointer; position: relative; }
   .mode-card.active { border-color: var(--accent); background: var(--accent-dim); }
-  .mode-card-title { font-family: 'Space Mono', monospace; font-size: 9px; font-weight: 700; color: var(--text); text-transform: uppercase; }
+  .mode-card-title { font-family: 'Space Mono', monospace; font-size: 9px; font-weight: 700; color: var(--text); text-transform: uppercase; display: flex; align-items: center; gap: 5px; }
   .mode-card-desc { font-size: 10px; color: var(--muted2); line-height: 1.4; }
+  .mode-hint { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font-size: 8px; font-family: 'Space Mono', monospace; cursor: default; flex-shrink: 0; position: relative; }
+  .mode-hint::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%); background: #1e1e1e; border: 1px solid var(--border2); color: var(--text); font-size: 10px; font-family: 'DM Sans', sans-serif; font-weight: 400; text-transform: none; letter-spacing: 0; width: max-content; max-width: 160px; white-space: normal; text-align: center; padding: 6px 10px; border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 50; }
+  .mode-card:first-child .mode-hint::after { left: -15px; transform: none; text-align: left; }
+  .mode-card:last-child .mode-hint::after { left: auto; right: -15px; transform: none; text-align: right; }
+  .mode-hint::before { content: ''; position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--border2); opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 51; }
+  .mode-hint:hover::after, .mode-hint:hover::before { opacity: 1; }
   .btn-dl { width: 100%; padding: 14px; background: var(--accent); border: none; border-radius: 3px; color: #080808; font-family: 'Space Mono', monospace; font-weight: 700; cursor: pointer; margin-top: 10px; text-transform: uppercase; }
   .status-box { margin-top: 18px; background: var(--surface); border: 1px solid var(--border2); border-radius: 3px; padding: 16px; display: none; }
   .status-box.visible { display: block; }
@@ -121,13 +127,13 @@
   <div class="section">
     <div class="section-label">Download Mode</div>
     <div class="mode-grid" id="modeGrid">
-      <div class="mode-card" data-mode="full"><div class="mode-card-title">Full</div><div class="mode-card-desc">Entire video</div></div>
-      <div class="mode-card" data-mode="cut"><div class="mode-card-title">Cut</div><div class="mode-card-desc">Lossless Trim</div></div>
-      <div class="mode-card active" data-mode="quick"><div class="mode-card-title">Quick</div><div class="mode-card-desc">Fast Stream</div></div>
+      <div class="mode-card active" data-mode="full"><div class="mode-card-title">Full <span class="mode-hint" data-tip="Downloads the entire video without any cutting" onclick="event.stopPropagation()">?</span></div><div class="mode-card-desc">Entire video</div></div>
+      <div class="mode-card" data-mode="cut"><div class="mode-card-title">Cut <span class="mode-hint" data-tip="Downloads the full video then losslessly cuts to your timestamps" onclick="event.stopPropagation()">?</span></div><div class="mode-card-desc">Lossless Trim</div></div>
+      <div class="mode-card" data-mode="quick"><div class="mode-card-title">Quick <span class="mode-hint" data-tip="Streams &amp; downloads only the specified timestamp range" onclick="event.stopPropagation()">?</span></div><div class="mode-card-desc">Fast Stream</div></div>
     </div>
   </div>
 
-  <div class="section" id="timestampSection">
+  <div class="section" id="timestampSection" style="opacity: 0.3;">
     <div class="section-label">Timestamp</div>
     <div class="time-grid">
       <input class="time-input" id="start" placeholder="0:00" />
@@ -201,7 +207,7 @@
 </div>
 
 <script>
-  let fmt = 'video', quality = 'best', mode = 'quick', browser = 'none', pollTimer = null;
+  let fmt = 'video', quality = 'best', mode = 'full', browser = 'none', pollTimer = null;
 
   async function loadCfg() { 
     try {
@@ -404,8 +410,15 @@
               sMsg.style.color = 'var(--success)';
               document.getElementById('doneArea').innerHTML = `
                 <div class="done-actions">
-                  <button class="btn-folder" onclick="fetch('/api/open_folder',{method:'POST'})">Open Folder</button>
+                  <button class="btn-folder" id="doneOpenFolderBtn">Open Folder</button>
                 </div>`;
+              document.getElementById('doneOpenFolderBtn').onclick = () => {
+                fetch('/api/open_folder', {
+                  method: 'POST',
+                  headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({filename: s.filename || ''})
+                });
+              };
             } else {
               sMsg.style.color = 'var(--error)';
             }
