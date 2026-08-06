@@ -376,6 +376,46 @@ def create_app(get_resource_path):
     @app.route('/api/status/<job_id>')
     def status(job_id): return jsonify(jobs.get(job_id, {'status': 'error', 'progress': 'Job missing'}))
 
+    @app.route('/api/search', methods=['POST'])
+    def search_video():
+        data = request.json
+        query = data.get('query', '')
+        if not query:
+            return jsonify({'error': 'No query provided'}), 400
+        
+        ydl_opts = {
+            'extract_flat': True,
+            'quiet': True,
+            'no_warnings': True,
+        }
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(f"ytsearch10:{query}", download=False)
+                results = []
+                for entry in info.get('entries', []):
+                    thumbnail = entry.get('thumbnail', '')
+                    if not thumbnail and entry.get('thumbnails'):
+                        thumbnail = entry['thumbnails'][-1].get('url', '')
+                    
+                    duration = entry.get('duration')
+                    if duration:
+                        m, s = divmod(int(duration), 60)
+                        h, m = divmod(m, 60)
+                        dur_str = f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+                    else:
+                        dur_str = "--:--"
+
+                    results.append({
+                        'title': entry.get('title', 'Unknown'),
+                        'url': entry.get('url', ''),
+                        'duration': dur_str,
+                        'uploader': entry.get('uploader', 'Unknown'),
+                        'thumbnail': thumbnail
+                    })
+                return jsonify({'results': results})
+        except Exception as e:
+            return jsonify({'error': str(e)}), 500
+
     @app.route('/api/open_folder', methods=['POST'])
     def open_folder():
         target = app.config['DOWNLOAD_DIR']

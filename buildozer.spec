@@ -20,7 +20,7 @@ version = 1.0.0
 
 # (list) Application requirements
 # comma separated e.g. requirements = sqlite3,kivy
-requirements = python3,flask,yt-dlp,pyjnius,android
+requirements = python3,flask,yt-dlp
 
 # (str) Custom source folders for requirements
 # requirements.source.kivy = ../../kivy
@@ -43,8 +43,10 @@ fullscreen = 0
 # (str) Supported orientation (one of landscape, sensorLandscape, portrait or all)
 orientation = portrait
 
-# (str) Entry point script for Android
-entrypoint = main_android.py
+# Use python-for-android's native WebView bootstrap for the local Flask UI.
+# It permits the app's localhost HTTP server on current Android releases.
+p4a.bootstrap = webview
+p4a.port = 5000
 
 [buildozer]
 

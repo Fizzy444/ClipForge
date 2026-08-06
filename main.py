@@ -1,9 +1,20 @@
 import sys
 import os
 import threading
-import webview
 import time
-from server import create_app
+
+
+def is_android():
+    """Return whether this process is running inside python-for-android."""
+    return hasattr(sys, 'getandroidapilevel') or 'ANDROID_ARGUMENT' in os.environ
+
+
+# python-for-android always launches ``main.py``.  Keep the desktop-only
+# dependencies out of Android's import path, then hand control to its native
+# Kivy/WebView launcher below.
+if not is_android():
+    import webview
+    from server import create_app
 
 def get_resource_path(relative_path):
     """ Get absolute path to resource, works for dev and for PyInstaller """
@@ -18,6 +29,11 @@ def get_server_port():
         return 5000
 
 def main():
+    if is_android():
+        from main_android import main as android_main
+        android_main()
+        return
+
     port = get_server_port()
     app = create_app(get_resource_path)
 

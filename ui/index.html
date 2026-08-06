@@ -63,6 +63,15 @@
 
   .btn-action { flex: 0 0 80px; background: var(--surface); border: 1px solid var(--border2); color: var(--text); font-family: 'Space Mono'; font-size: 10px; cursor: pointer; border-radius: 3px; }
 
+  .search-results { margin-top: 10px; display: none; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+  .search-results.visible { display: flex; }
+  .search-item { display: flex; gap: 12px; background: var(--surface); border: 1px solid var(--border2); padding: 8px; border-radius: 4px; cursor: pointer; transition: border-color 0.2s; }
+  .search-item:hover { border-color: var(--accent); background: var(--accent-dim); }
+  .search-thumb { width: 100px; height: 56px; border-radius: 2px; object-fit: cover; background: #111; flex-shrink: 0; }
+  .search-info { display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+  .search-title { font-size: 12px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+  .search-meta { font-size: 10px; color: var(--muted2); font-family: 'Space Mono', monospace; display: flex; gap: 8px; }
+
   @media (max-width: 640px) {
     body { overflow: auto; }
     .main { padding: 16px 14px 18px; }
@@ -101,8 +110,12 @@
 <body>
 <div class="main">
   <div class="section">
-    <div class="section-label">Video URL</div>
-    <input class="url-input" id="url" type="text" placeholder="https://youtube.com/watch?v=..." />
+    <div class="section-label">Video URL or Search</div>
+    <div style="display: flex; gap: 8px;">
+      <input class="url-input" id="url" type="text" placeholder="URL or search query..." />
+      <button class="btn-action" id="inlineSearchBtn" style="flex: 0 0 auto; padding: 0 16px;">Search</button>
+    </div>
+    <div class="search-results" id="searchResults"></div>
   </div>
 
   <div class="section">
@@ -271,12 +284,76 @@
       b.classList.add('active');
     };
   });
-  document.getElementById('dlBtn').onclick = async () => {
-    const url = document.getElementById('url').value;
-    if (!url) { alert("Please enter a URL"); return; }
 
-    const btn = document.getElementById('dlBtn'), 
-          sBox = document.getElementById('statusBox'),
+  document.getElementById('url').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('dlBtn').click();
+    }
+  });
+
+  document.getElementById('inlineSearchBtn').onclick = (e) => {
+    e.preventDefault();
+    document.getElementById('dlBtn').click();
+  };
+
+  document.getElementById('dlBtn').onclick = async () => {
+    const url = document.getElementById('url').value.trim();
+    if (!url) { alert("Please enter a URL or search query"); return; }
+
+    const isUrl = /^https?:\/\//i.test(url);
+    const btn = document.getElementById('dlBtn');
+
+    if (!isUrl) {
+      btn.disabled = true;
+      btn.textContent = 'Searching...';
+      try {
+        const r = await fetch('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: url })
+        });
+        const data = await r.json();
+        
+        btn.disabled = false;
+        btn.textContent = 'Download';
+        
+        const container = document.getElementById('searchResults');
+        container.innerHTML = '';
+        
+        if (data.results && data.results.length > 0) {
+          data.results.forEach(res => {
+            const item = document.createElement('div');
+            item.className = 'search-item';
+            item.innerHTML = `
+              <img src="${res.thumbnail}" class="search-thumb" />
+              <div class="search-info">
+                <div class="search-title">${res.title}</div>
+                <div class="search-meta">
+                  <span>${res.uploader}</span>
+                  <span>${res.duration}</span>
+                </div>
+              </div>
+            `;
+            item.onclick = () => {
+              document.getElementById('url').value = res.url;
+              container.classList.remove('visible');
+            };
+            container.appendChild(item);
+          });
+          container.classList.add('visible');
+        } else {
+          alert(data.error || "No results found");
+        }
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = 'Download';
+        alert("Search failed");
+      }
+      return;
+    }
+
+    const sBox = document.getElementById('statusBox'),
           pFill = document.getElementById('progressFill'), 
           sMsg = document.getElementById('statusMsg');
 
