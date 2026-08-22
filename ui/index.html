@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YTDL</title>
+<title>ClipForge — Fast YouTube Downloader &amp; Clipper</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -15,12 +15,48 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; -webkit-font-smoothing: antialiased; user-select: none; }
   body { display: flex; flex-direction: column; overflow: hidden; }
-  .main { flex: 1; overflow-y: auto; padding: 28px 28px 24px; scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+  .main { flex: 1; overflow-y: auto; padding: 24px 28px 24px; scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+  
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 8px; font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: var(--text); letter-spacing: 0.05em; text-transform: uppercase; }
+  .brand-bolt { color: var(--accent); }
+  .engine-badge { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border2); border-radius: 20px; padding: 4px 10px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text); }
+  .engine-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .engine-dot.online { background: var(--success); box-shadow: 0 0 6px rgba(61,255,160,0.6); }
+  .engine-dot.warning { background: var(--warn); box-shadow: 0 0 6px rgba(245,166,35,0.6); animation: pulse 1.5s infinite; }
+  .engine-dot.offline { background: var(--error); box-shadow: 0 0 6px rgba(255,80,80,0.6); }
+  @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+  
+  .engine-btn { background: var(--surface2); border: 1px solid var(--border2); color: var(--accent); border-radius: 3px; font-family: 'Space Mono', monospace; font-size: 9px; padding: 2px 8px; cursor: pointer; text-transform: uppercase; transition: all 0.15s; }
+  .engine-btn:hover { background: var(--accent); color: #080808; }
+  .engine-btn.checking { opacity: 0.85; cursor: wait; display: inline-flex; align-items: center; }
+
+  .spinner-icon {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid rgba(200, 245, 53, 0.25);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  .engine-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgba(245, 166, 35, 0.1); border: 1px solid rgba(245, 166, 35, 0.3); border-radius: 4px; padding: 10px 14px; margin-bottom: 20px; }
+  .engine-banner.missing { background: rgba(245, 166, 35, 0.1); border-color: rgba(245, 166, 35, 0.3); }
+  .engine-banner.update { background: rgba(200, 245, 53, 0.08); border-color: rgba(200, 245, 53, 0.25); }
+  .engine-banner-text { font-size: 11px; color: var(--text); line-height: 1.4; }
+  .engine-banner-btn { background: var(--accent); border: none; border-radius: 3px; color: #080808; font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+
   .section { margin-bottom: 22px; }
   .section-label { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
   .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-  .url-wrap { position: relative; }
-  .url-input { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: 3px; padding: 11px 42px 11px 14px; color: var(--text); font-family: 'Space Mono', monospace; font-size: 11px; outline: none; }
+  .url-input { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: 3px; padding: 11px 14px; color: var(--text); font-family: 'Space Mono', monospace; font-size: 11px; outline: none; }
   .url-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
   .seg { display: flex; border: 1px solid var(--border2); border-radius: 3px; overflow: hidden; }
   .seg-btn { flex: 1; background: var(--surface); border: none; color: var(--muted2); font-family: 'Space Mono', monospace; font-size: 10px; padding: 9px 4px; cursor: pointer; text-transform: uppercase; transition: all 0.12s; }
@@ -65,7 +101,6 @@
   .info-popup p:last-child { margin-bottom: 0; }
   .info-popup strong { color: var(--text); }
   .info-popup-close { position: absolute; top: 8px; right: 10px; background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; }
-  .warn-note { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--warn); margin-top: 5px; }
 
   .btn-action { flex: 0 0 80px; background: var(--surface); border: 1px solid var(--border2); color: var(--text); font-family: 'Space Mono'; font-size: 10px; cursor: pointer; border-radius: 3px; }
 
@@ -77,6 +112,48 @@
   .search-info { display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
   .search-title { font-size: 12px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
   .search-meta { font-size: 10px; color: var(--muted2); font-family: 'Space Mono', monospace; display: flex; gap: 8px; }
+
+  /* Modal for Engine Installer */
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 200; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .modal-backdrop.visible { display: flex; }
+  .modal-box { background: var(--surface); border: 1px solid var(--border2); border-radius: 6px; padding: 22px; width: 90%; max-width: 420px; box-shadow: 0 12px 40px rgba(0,0,0,0.8); position: relative; }
+  .modal-title { font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; }
+  .modal-desc { font-size: 11px; color: var(--muted2); line-height: 1.5; margin-bottom: 16px; }
+  .modal-progress-track { height: 4px; background: var(--border2); border-radius: 2px; overflow: hidden; margin-bottom: 12px; }
+  .modal-progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.2s; }
+  .modal-status { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text); margin-bottom: 16px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .modal-btn { padding: 8px 16px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 3px; color: var(--text); font-family: 'Space Mono', monospace; font-size: 10px; cursor: pointer; }
+  .modal-btn.primary { background: var(--accent); color: #080808; font-weight: 700; border: none; }
+
+  /* Toast Notification */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: #161616;
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--accent);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.7);
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+  .toast.visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
 
   @media (max-width: 640px) {
     body { overflow: auto; }
@@ -110,11 +187,35 @@
       width: auto;
     }
     .done-actions { flex-direction: column; }
+    .toast {
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+    }
   }
 </style>
 </head>
 <body>
 <div class="main">
+  <div class="top-bar">
+    <div class="brand">
+      <span class="brand-bolt">⚡</span>
+      <span>ClipForge</span>
+    </div>
+    <div class="engine-badge" id="engineBadge">
+      <span class="engine-dot" id="engineDot"></span>
+      <span id="engineText">Checking engine...</span>
+      <button class="engine-btn" id="engineActionBtn" style="display:none;"></button>
+    </div>
+  </div>
+
+  <div class="engine-banner missing" id="engineBanner" style="display:none;">
+    <div class="engine-banner-text" id="engineBannerText">
+      <strong>yt-dlp Engine Missing:</strong> ClipForge requires the yt-dlp binary to download videos.
+    </div>
+    <button class="engine-banner-btn" id="bannerActionBtn">Install from GitHub</button>
+  </div>
+
   <div class="section">
     <div class="section-label">Video URL or Search</div>
     <div style="display: flex; gap: 8px;">
@@ -172,6 +273,8 @@
       <div class="seg" id="cookie-seg">
         <button class="seg-btn active" data-val="none">None</button>
         <button class="seg-btn" data-val="firefox">Firefox</button>
+        <button class="seg-btn" data-val="chrome">Chrome</button>
+        <button class="seg-btn" data-val="edge">Edge</button>
         <button class="seg-btn" data-val="file">.txt File</button>
       </div>
       <div id="cookie-file-info" style="display:none; font-family:'Space Mono'; font-size:9px; color:var(--accent); margin-top:5px;">
@@ -197,17 +300,201 @@
   </div>
 </div>
 
+<!-- Modal for Engine Installer / Updater -->
+<div class="modal-backdrop" id="engineModal">
+  <div class="modal-box">
+    <div class="modal-title" id="modalTitle">yt-dlp Engine Installer</div>
+    <div class="modal-desc" id="modalDesc">Downloading official yt-dlp binary directly from GitHub releases...</div>
+    <div class="modal-progress-track">
+      <div class="modal-progress-fill" id="modalProgressFill"></div>
+    </div>
+    <div class="modal-status" id="modalStatus">Connecting to GitHub...</div>
+    <div class="modal-actions" id="modalActions" style="display:none;">
+      <button class="modal-btn primary" id="modalCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
 <div class="info-popup" id="cookiePopup">
   <button class="info-popup-close" id="cookiePopupClose">✕</button>
   <div class="info-popup-title">Cookie Options</div>
   <p><strong>None</strong> — No login. Works for most public videos.</p>
-  <p><strong>Firefox</strong> — Reads cookies directly from your Firefox profile. Firefox must be installed and you must be logged into YouTube in it.</p>
-  <p><strong>.txt File</strong> — Load a Netscape-format cookie file. To export from Chrome or Firefox, install the <strong>"Get cookies.txt LOCALLY"</strong> extension, open YouTube, click the extension, and save the file.</p>
-  <p style="color: var(--warn); font-size: 10px;">⚠ Chrome direct extraction is disabled. Chrome 127+ encrypts cookies in a way no external tool can read. Use Firefox or .txt instead.</p>
+  <p><strong>Firefox / Chrome / Edge</strong> — Reads cookies directly from your browser profile if logged into YouTube.</p>
+  <p><strong>.txt File</strong> — Load a Netscape-format cookie file exported from extensions like <em>Get cookies.txt LOCALLY</em>.</p>
 </div>
 
 <script>
   let fmt = 'video', quality = 'best', mode = 'full', browser = 'none', pollTimer = null;
+  let engineStatusData = null;
+
+  function showToast(message, isSuccess = true) {
+    let toast = document.getElementById('cfToast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'cfToast';
+      toast.className = 'toast';
+      document.body.appendChild(toast);
+    }
+    toast.style.borderLeftColor = isSuccess ? 'var(--accent)' : 'var(--error)';
+    toast.innerHTML = message;
+    toast.classList.add('visible');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => {
+      toast.classList.remove('visible');
+    }, 3200);
+  }
+
+  async function checkEngineStatus(isUserTriggered = false) {
+    const dot = document.getElementById('engineDot');
+    const text = document.getElementById('engineText');
+    const btn = document.getElementById('engineActionBtn');
+    const banner = document.getElementById('engineBanner');
+    const bannerText = document.getElementById('engineBannerText');
+    const bannerBtn = document.getElementById('bannerActionBtn');
+
+    if (isUserTriggered && btn) {
+      btn.disabled = true;
+      btn.className = 'engine-btn checking';
+      btn.innerHTML = '<span class="spinner-icon"></span>Checking...';
+      dot.className = 'engine-dot warning';
+    }
+
+    const startTime = Date.now();
+
+    try {
+      const r = await fetch('/api/ytdlp/status');
+      const d = await r.json();
+      engineStatusData = d;
+
+      // Keep spinner visible for at least 450ms for smooth visual feedback
+      const elapsed = Date.now() - startTime;
+      if (isUserTriggered && elapsed < 450) {
+        await new Promise(res => setTimeout(res, 450 - elapsed));
+      }
+
+      if (btn) {
+        btn.disabled = false;
+        btn.className = 'engine-btn';
+      }
+
+      if (!d.installed) {
+        dot.className = 'engine-dot offline';
+        text.textContent = 'yt-dlp Missing';
+        btn.textContent = 'Install';
+        btn.style.display = 'inline-block';
+        btn.onclick = () => startEngineInstall();
+
+        banner.className = 'engine-banner missing';
+        bannerText.innerHTML = '<strong>yt-dlp Engine Missing:</strong> ClipForge requires the official yt-dlp binary to download and search.';
+        bannerBtn.textContent = 'Install from GitHub';
+        bannerBtn.onclick = () => startEngineInstall();
+        banner.style.display = 'flex';
+      } else {
+        if (d.update_available) {
+          dot.className = 'engine-dot warning';
+          text.textContent = `yt-dlp ${d.version}`;
+          btn.textContent = 'Update';
+          btn.style.display = 'inline-block';
+          btn.onclick = () => startEngineInstall(true);
+
+          banner.className = 'engine-banner update';
+          bannerText.innerHTML = `<strong>Update Available:</strong> A new yt-dlp release (<strong>v${d.latest_version}</strong>) is available.`;
+          bannerBtn.textContent = 'Update Now';
+          bannerBtn.onclick = () => startEngineInstall(true);
+          banner.style.display = 'flex';
+
+          if (isUserTriggered) {
+            showToast(`Update available: v${d.version} → v${d.latest_version}`);
+          }
+        } else {
+          dot.className = 'engine-dot online';
+          text.textContent = `yt-dlp ${d.version}`;
+          btn.textContent = 'Check';
+          btn.style.display = 'inline-block';
+          btn.onclick = () => checkEngineStatus(true);
+          banner.style.display = 'none';
+
+          if (isUserTriggered) {
+            btn.innerHTML = '✓ Up to date';
+            showToast(`⚡ yt-dlp is up to date (v${d.version})`);
+            setTimeout(() => {
+              if (btn.textContent === '✓ Up to date') {
+                btn.textContent = 'Check';
+              }
+            }, 1800);
+          }
+        }
+      }
+    } catch (e) {
+      if (btn) {
+        btn.disabled = false;
+        btn.className = 'engine-btn';
+        btn.textContent = 'Check';
+      }
+      dot.className = 'engine-dot offline';
+      text.textContent = 'Engine Offline';
+      if (isUserTriggered) {
+        showToast('Failed to check for updates', false);
+      }
+    }
+  }
+
+  async function startEngineInstall(isUpdate = false) {
+    const modal = document.getElementById('engineModal');
+    const title = document.getElementById('modalTitle');
+    const desc = document.getElementById('modalDesc');
+    const fill = document.getElementById('modalProgressFill');
+    const status = document.getElementById('modalStatus');
+    const actions = document.getElementById('modalActions');
+
+    title.textContent = isUpdate ? 'Updating yt-dlp Engine' : 'Installing yt-dlp Engine';
+    desc.textContent = 'Downloading the latest official yt-dlp binary directly from GitHub releases...';
+    fill.style.width = '0%';
+    status.textContent = 'Connecting to GitHub...';
+    actions.style.display = 'none';
+    modal.classList.add('visible');
+
+    try {
+      const r = await fetch('/api/ytdlp/install', { method: 'POST' });
+      const { job_id } = await r.json();
+
+      const timer = setInterval(async () => {
+        try {
+          const res = await fetch('/api/status/' + job_id);
+          const data = await res.json();
+
+          if (data.percent) {
+            fill.style.width = data.percent + '%';
+          }
+          status.textContent = data.progress || 'Installing...';
+
+          if (data.status === 'done' || data.status === 'error') {
+            clearInterval(timer);
+            actions.style.display = 'flex';
+            document.getElementById('modalCloseBtn').onclick = () => {
+              modal.classList.remove('visible');
+              checkEngineStatus();
+            };
+            if (data.status === 'done') {
+              fill.style.width = '100%';
+              setTimeout(() => {
+                modal.classList.remove('visible');
+                checkEngineStatus();
+                showToast('⚡ yt-dlp installed and ready!');
+              }, 1200);
+            }
+          }
+        } catch (err) {
+          clearInterval(timer);
+          status.textContent = 'Connection failed.';
+          actions.style.display = 'flex';
+        }
+      }, 500);
+    } catch (e) {
+      status.textContent = 'Failed to start installation: ' + e;
+      actions.style.display = 'flex';
+    }
+  }
 
   async function loadCfg() { 
     try {
@@ -216,7 +503,9 @@
       document.getElementById('savePath').value = d.download_dir; 
     } catch (e) { console.error("Failed to load config", e); }
   }
+
   loadCfg();
+  checkEngineStatus();
 
   const cookiePopup = document.getElementById('cookiePopup');
   document.getElementById('cookieInfoBtn').onclick = (e) => {

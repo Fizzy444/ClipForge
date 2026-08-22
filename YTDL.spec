@@ -1,6 +1,5 @@
 import sys
 import os
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 block_cipher = None
 
@@ -22,11 +21,8 @@ try:
 except ImportError:
     pass
 
-# 3. Collect yt_dlp data
-added_files += collect_data_files('yt_dlp')
-
-# 4. Define hidden imports (Ensuring tkinter is recognized)
-hidden_imports = collect_submodules('yt_dlp') + [
+# 3. Define hidden imports (yt_dlp is decoupled and downloaded on-demand)
+hidden_imports = [
     'flask',
     'flask.templating',
     'jinja2',
@@ -49,8 +45,8 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # REMOVED 'tkinter' from the excludes list below:
-    excludes=['matplotlib', 'numpy', 'pandas'], 
+    # Exclude yt_dlp from bundled binary so users get on-demand / updatable engine
+    excludes=['matplotlib', 'numpy', 'pandas', 'yt_dlp'], 
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

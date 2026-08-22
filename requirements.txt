@@ -21,4 +21,4 @@ pywebview==6.1
 pywin32-ctypes==0.2.3
 typing_extensions==4.15.0
 Werkzeug==3.1.7
-yt-dlp==2026.3.17
+yt-dlp>=2026.8.19
