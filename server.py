@@ -132,41 +132,47 @@ class YtDlpManager:
         target_path = os.path.join(bin_dir, bin_name)
         temp_path = os.path.join(bin_dir, f"{bin_name}.tmp_{uuid.uuid4().hex[:6]}")
 
-        url = YtDlpManager.get_download_url()
-        req = urllib.request.Request(url, headers={'User-Agent': 'ClipForge-App'})
-        with urllib.request.urlopen(req, timeout=60) as resp, open(temp_path, 'wb') as out_f:
-            total_bytes = int(resp.headers.get('Content-Length', 0))
-            downloaded = 0
-            block_size = 65536
-            while True:
-                chunk = resp.read(block_size)
-                if not chunk:
-                    break
-                out_f.write(chunk)
-                downloaded += len(chunk)
-                if progress_hook:
-                    percent = int((downloaded / total_bytes) * 100) if total_bytes > 0 else 50
-                    progress_hook(percent, downloaded, total_bytes)
+        try:
+            url = YtDlpManager.get_download_url()
+            req = urllib.request.Request(url, headers={'User-Agent': 'ClipForge-App'})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(temp_path, 'wb') as out_f:
+                total_bytes = int(resp.headers.get('Content-Length', 0))
+                downloaded = 0
+                block_size = 65536
+                while True:
+                    chunk = resp.read(block_size)
+                    if not chunk:
+                        break
+                    out_f.write(chunk)
+                    downloaded += len(chunk)
+                    if progress_hook:
+                        percent = int((downloaded / total_bytes) * 100) if total_bytes > 0 else 50
+                        progress_hook(percent, downloaded, total_bytes)
 
-        if sys.platform != 'win32':
-            os.chmod(temp_path, 0o755)
+            if sys.platform != 'win32':
+                os.chmod(temp_path, 0o755)
 
-        # Replace target
-        if os.path.exists(target_path):
-            try:
-                os.remove(target_path)
-            except Exception:
-                old_backup = target_path + ".old"
-                if os.path.exists(old_backup):
-                    try: os.remove(old_backup)
-                    except Exception: pass
-                os.rename(target_path, old_backup)
+            # Replace target
+            if os.path.exists(target_path):
+                try:
+                    os.remove(target_path)
+                except Exception:
+                    old_backup = target_path + ".old"
+                    if os.path.exists(old_backup):
+                        try: os.remove(old_backup)
+                        except Exception: pass
+                    os.rename(target_path, old_backup)
 
-        os.rename(temp_path, target_path)
-        if sys.platform != 'win32':
-            os.chmod(target_path, 0o755)
+            os.rename(temp_path, target_path)
+            if sys.platform != 'win32':
+                os.chmod(target_path, 0o755)
 
-        return target_path
+            return target_path
+        except Exception:
+            if os.path.exists(temp_path):
+                try: os.remove(temp_path)
+                except Exception: pass
+            raise
 
 
 def find_free_port():
@@ -289,6 +295,28 @@ def calculate_trim_duration(start, end, source_duration):
     return None
 
 
+def detect_js_runtime_args():
+    """Return --js-runtimes args if a non-default JS runtime (e.g. node) is needed."""
+    if shutil.which('deno'):
+        return []
+
+    home_deno = os.path.join(
+        os.path.expanduser('~'),
+        '.deno',
+        'bin',
+        'deno.exe' if sys.platform == 'win32' else 'deno',
+    )
+    if os.path.isfile(home_deno):
+        return ['--js-runtimes', f'deno:{home_deno}']
+
+    for runtime, exe in (('node', 'node'), ('bun', 'bun'), ('quickjs', 'qjs')):
+        found = shutil.which(exe)
+        if found:
+            return ['--js-runtimes', f'{runtime}:{found}']
+
+    return []
+
+
 def build_format_options(fmt, quality, mode):
     if fmt == 'audio':
         return 'bestaudio/best', ['abr', 'asr', 'filesize']
@@ -403,44 +431,100 @@ def create_app(get_resource_path):
             video_duration = None
 
             if bin_path:
-                # Standalone binary execution
-                cmd = [
-                    bin_path,
-                    '--newline',
-                    '--no-playlist',
-                    '--no-colors',
-                    '--progress-template', 'CF_PROGRESS:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s',
-                    '--extractor-args', 'youtube:player_client=android,web,ios,tv',
-                    '--http-chunk-size', '10485760',
-                    '--retries', '10',
-                    '--fragment-retries', '10',
-                    '-f', format_str,
-                    '--format-sort', ','.join(sort_order),
-                    '--format-sort-force',
-                    '-o', raw_template,
-                    '--ffmpeg-location', ffmpeg_bin,
-                    '--merge-output-format', container,
-                    '--postprocessor-args', 'merger:-c copy',
-                ]
+                js_runtime_args = detect_js_runtime_args()
 
-                if browser == 'file' and app.config['COOKIE_FILE']:
-                    cmd.extend(['--cookies', app.config['COOKIE_FILE']])
-                elif browser and browser != 'none':
-                    cmd.extend(['--cookies-from-browser', browser])
+                def build_cli_cmd(extra_args=None):
+                    cli_cmd = [
+                        bin_path,
+                        '--newline',
+                        '--no-playlist',
+                        '--no-colors',
+                        '--progress-template', 'CF_PROGRESS:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s',
+                        '--http-chunk-size', '10485760',
+                        '--retries', '10',
+                        '--fragment-retries', '10',
+                        '-f', format_str,
+                        '--format-sort', ','.join(sort_order),
+                        '--format-sort-force',
+                        '-o', raw_template,
+                        '--ffmpeg-location', ffmpeg_bin,
+                        '--merge-output-format', container,
+                        '--postprocessor-args', 'merger:-c copy',
+                    ]
+                    cli_cmd.extend(js_runtime_args)
 
-                if fmt == 'audio':
-                    cmd.extend(['-x', '--audio-format', 'mp3', '--audio-quality', '320k'])
+                    if browser == 'file' and app.config['COOKIE_FILE']:
+                        cli_cmd.extend(['--cookies', app.config['COOKIE_FILE']])
+                    elif browser and browser != 'none':
+                        cli_cmd.extend(['--cookies-from-browser', browser])
 
-                if (start is not None or end is not None) and mode == 'quick':
-                    s = start if start is not None else 0
-                    e = end if end is not None else 'inf'
-                    cmd.extend(['--download-sections', f"*{s}-{e}", '--force-keyframes-at-cuts'])
+                    if fmt == 'audio':
+                        cli_cmd.extend(['-x', '--audio-format', 'mp3', '--audio-quality', '320k'])
 
-                cmd.append(url)
+                    if (start is not None or end is not None) and mode == 'quick':
+                        s = start if start is not None else 0
+                        e = end if end is not None else 'inf'
+                        cli_cmd.extend(['--download-sections', f"*{s}-{e}", '--force-keyframes-at-cuts'])
+
+                    if extra_args:
+                        cli_cmd.extend(extra_args)
+
+                    cli_cmd.append(url)
+                    return cli_cmd
+
+                def cleanup_temp_files():
+                    for fname in os.listdir(download_path):
+                        if fname.startswith(f'tmp_{uid}'):
+                            try:
+                                os.remove(os.path.join(download_path, fname))
+                            except Exception:
+                                pass
+
+                def has_completed_output():
+                    return any(
+                        f.startswith(f'tmp_{uid}') and not f.endswith(('.part', '.ytdl'))
+                        for f in os.listdir(download_path)
+                    )
+
+                def run_cli_download(cli_cmd):
+                    process = subprocess.Popen(
+                        cli_cmd,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        universal_newlines=True,
+                        bufsize=1,
+                        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0,
+                    )
+
+                    err_lines = []
+                    for line in process.stdout:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        if 'CF_PROGRESS:' in line:
+                            prog_part = line.split('CF_PROGRESS:', 1)[1].strip()
+                            parts = prog_part.split('|')
+                            p_raw = clean_percent(parts[0])
+                            speed = parts[1].strip() if len(parts) > 1 and parts[1].strip() != 'NA' else 'Speed --'
+                            eta = parts[2].strip() if len(parts) > 2 and parts[2].strip() != 'NA' else 'ETA --'
+                            job.update({
+                                'percent': p_raw,
+                                'speed': speed,
+                                'eta': eta,
+                                'progress': f'Downloading: {p_raw}% | {speed} | {eta}',
+                            })
+                        elif '[Merger]' in line or 'Merging' in line:
+                            job['progress'] = 'Merging...'
+                        elif 'ERROR:' in line:
+                            err_lines.append(line)
+
+                    process.wait()
+                    return process.returncode, err_lines
 
                 # Fetch video metadata for title and duration
                 try:
-                    info_cmd = [bin_path, '--dump-single-json', '--no-playlist', '--no-warnings', '--quiet', url]
+                    info_cmd = [bin_path, '--dump-single-json', '--no-playlist', '--no-warnings', '--quiet', *js_runtime_args, url]
                     if browser == 'file' and app.config['COOKIE_FILE']:
                         info_cmd.extend(['--cookies', app.config['COOKIE_FILE']])
                     elif browser and browser != 'none':
@@ -460,41 +544,19 @@ def create_app(get_resource_path):
 
                 clean_title = re.sub(r'[^\w\s\-]', '', video_title).strip()[:50] or f"video_{uid}"
 
-                process = subprocess.Popen(
-                    cmd,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                    universal_newlines=True,
-                    bufsize=1,
-                    creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0,
-                )
+                returncode, error_lines = run_cli_download(build_cli_cmd())
+                if returncode != 0 and not has_completed_output():
+                    joined_errors = ' '.join(error_lines)
+                    if 'drm protected' in joined_errors.lower():
+                        cleanup_temp_files()
+                        job.update({'percent': '0', 'progress': 'Retrying without TV DRM clients...'})
+                        returncode, error_lines = run_cli_download(
+                            build_cli_cmd(['--extractor-args', 'youtube:player_client=default,-tv,-tv_samsung,-tv_simply,web_safari,web_embedded'])
+                        )
 
-                error_lines = []
-                for line in process.stdout:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    if 'CF_PROGRESS:' in line:
-                        prog_part = line.split('CF_PROGRESS:', 1)[1].strip()
-                        parts = prog_part.split('|')
-                        p_raw = clean_percent(parts[0])
-                        speed = parts[1].strip() if len(parts) > 1 and parts[1] != 'NA' else 'Speed --'
-                        eta = parts[2].strip() if len(parts) > 2 and parts[2] != 'NA' else 'ETA --'
-                        job.update({
-                            'percent': p_raw,
-                            'speed': speed,
-                            'eta': eta,
-                            'progress': f'Downloading: {p_raw}% | {speed} | {eta}',
-                        })
-                    elif '[Merger]' in line or 'Merging' in line:
-                        job['progress'] = 'Merging...'
-                    elif 'ERROR:' in line:
-                        error_lines.append(line)
-
-                process.wait()
-                if process.returncode != 0 and not any(f.startswith(f'tmp_{uid}') for f in os.listdir(download_path)):
-                    err_msg = ' '.join(error_lines) if error_lines else f"Download process failed (exit code {process.returncode})."
+                if returncode != 0 and not has_completed_output():
+                    cleanup_temp_files()
+                    err_msg = ' '.join(error_lines) if error_lines else f"Download process failed (exit code {returncode})."
                     raise Exception(err_msg)
 
             else:
@@ -510,7 +572,6 @@ def create_app(get_resource_path):
                     'noplaylist': True,
                     'merge_output_format': container,
                     'postprocessor_args': {'merger': ['-c', 'copy']},
-                    'extractor_args': {'youtube': {'player_client': ['android', 'web', 'ios', 'tv']}},
                     'http_chunk_size': 10485760,
                     'retries': 10,
                     'fragment_retries': 10,
@@ -565,7 +626,7 @@ def create_app(get_resource_path):
             downloaded_file = None
             disk_ext = 'mp4'
             for f in os.listdir(download_path):
-                if f.startswith(f'tmp_{uid}'):
+                if f.startswith(f'tmp_{uid}') and not f.endswith(('.part', '.ytdl')):
                     downloaded_file = os.path.join(download_path, f)
                     disk_ext = f.split('.')[-1]
                     break
